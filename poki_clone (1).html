@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Game Rain — Poki Benzeri Oyun Portalı (Demo)</title>
+<style>
+  :root{--bg:#0b1220;--card:#0f1724;--muted:#9fb0c8;--accent:#22c55e;--glass:rgba(255,255,255,0.03)}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue';background:linear-gradient(180deg,#061425,#071026);color:#e6eef8}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid rgba(255,255,255,0.03)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,#22c55e,#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700;color:#03211a}
+  h1{font-size:16px;margin:0}
+  .search{display:flex;gap:8px;align-items:center}
+  input.searchbox{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;min-width:220px}
+  button{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:10px 12px;border-radius:10px;color:inherit;cursor:pointer}
+  button.primary{background:var(--accent);color:#04211a;border:none}
+  main{padding:20px;max-width:1200px;margin:0 auto}
+  .controls{display:flex;gap:8px;align-items:center;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:12px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,0.03)}
+  .thumb{height:140px;border-radius:8px;background:#0b1b2a;display:flex;align-items:center;justify-content:center;font-weight:600}
+  .meta{padding-top:10px}
+  .meta h3{margin:0;font-size:15px}
+  .meta p{margin:6px 0 0 0;color:var(--muted);font-size:13px}
+  .play{position:absolute;right:12px;bottom:12px}
+  .badge{position:absolute;left:12px;top:12px;background:var(--glass);padding:6px 8px;border-radius:8px;font-size:12px;color:var(--muted)}
+  footer{padding:18px;text-align:center;color:var(--muted);font-size:13px}
+
+  /* modal */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(2,6,23,0.7),rgba(2,6,23,0.85));z-index:60}
+  .modal.open{display:flex}
+  .player{width:92%;max-width:1100px;height:78vh;background:#010714;border-radius:12px;padding:10px;display:flex;flex-direction:column}
+  .player iframe{flex:1;border-radius:8px;border:0}
+  .player .topbar{display:flex;justify-content:space-between;align-items:center;padding:8px}
+  .player .topbar .info{color:var(--muted)}
+  .close{background:transparent;border:1px solid rgba(255,255,255,0.05);padding:6px 10px;border-radius:8px;color:inherit}
+
+  /* add form */
+  .add-form{display:flex;gap:8px;align-items:center}
+  .add-form input{padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+  .small{font-size:13px;color:var(--muted)}
+
+  @media (max-width:600px){ .thumb{height:120px} .player{height:86vh} }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">AH</div>
+      <div>
+        <h1>Game Rain</h1>
+        <div class="small">Kendi oyun portalın — yerel dosyalarla veya uzak URL'lerle çalışır</div>
+      </div>
+    </div>
+
+    <div class="search">
+      <input id="search" class="searchbox" placeholder="Oyun ara... (ör. yılan, yarış)" />
+      <button id="btnAdd" class="primary">Oyun Ekle</button>
+      <button id="btnClear">Sıfırla</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="controls">
+      <div class="add-form" id="addForm" style="display:none">
+        <input id="gTitle" placeholder="Başlık (ör. Yılan)" />
+        <input id="gUrl" placeholder="Oyun dosyası veya URL (ör. snake.html)" />
+        <button id="confirmAdd" class="primary">Ekle</button>
+        <button id="cancelAdd">İptal</button>
+      </div>
+      <div style="margin-left:auto;color:var(--muted);font-size:13px">Yerel oyunlar için: oyun dosyalarını bu site dosyası ile aynı klasöre koy.</div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <div class="modal" id="modal">
+    <div class="player" role="dialog" aria-modal="true">
+      <div class="topbar">
+        <div class="info" id="pInfo">Oyun</div>
+        <div>
+          <button id="openNew" class="close">Yeni pencerede aç</button>
+          <button id="closeModal" class="close">Kapat [Esc]</button>
+        </div>
+      </div>
+      <iframe id="playerFrame" src="about:blank"></iframe>
+    </div>
+  </div>
+
+  <footer>Game Rain — Bu demo tamamen yerel çalışır. Oyun dosyalarını aynı klasöre koyup index.html olarak açabilirsiniz. Yayın için GitHub Pages önerilir.</footer>
+
+<script>
+/* Arcade Hub — basit Poki benzeri portal (vanilla JS)
+   - Oyunlar local dosya (snake.html, gta_demo.html vb.) veya uzak URL olabilir
+   - Oyun listesi localStorage'da saklanır
+*/
+
+const sampleGames = [
+  {id: 'gamerain', title: 'Game Rain Demo', url: 'index.html', desc: 'Game Rain portalının kendi demosu'},
+
+  {id: 'snake', title: 'Yılan (örnek)', url: 'snake.html', desc: 'Klasik yılan oyunu'},
+  {id: 'gta-mini', title: 'Mini Sürüş Demo', url: 'gta_mini_demo.html', desc: '3D mini açık dünya sürüş demo'}
+];
+
+const grid = document.getElementById('grid');
+const search = document.getElementById('search');
+const btnAdd = document.getElementById('btnAdd');
+const addForm = document.getElementById('addForm');
+const gTitle = document.getElementById('gTitle');
+const gUrl = document.getElementById('gUrl');
+const confirmAdd = document.getElementById('confirmAdd');
+const cancelAdd = document.getElementById('cancelAdd');
+const btnClear = document.getElementById('btnClear');
+
+const modal = document.getElementById('modal');
+const playerFrame = document.getElementById('playerFrame');
+const pInfo = document.getElementById('pInfo');
+const closeModal = document.getElementById('closeModal');
+const openNew = document.getElementById('openNew');
+
+// yükle: localStorage veya örnek
+function loadGames(){
+  const raw = localStorage.getItem('arcade_games');
+  if(!raw) { localStorage.setItem('arcade_games', JSON.stringify(sampleGames)); return sampleGames; }
+  try{ return JSON.parse(raw); } catch(e){ localStorage.setItem('arcade_games', JSON.stringify(sampleGames)); return sampleGames; }
+}
+
+function saveGames(list){ localStorage.setItem('arcade_games', JSON.stringify(list)); }
+
+let games = loadGames();
+
+function render(filtered){
+  grid.innerHTML = '';
+  const list = filtered || games;
+  if(list.length === 0){ grid.innerHTML = '<div style="color:var(--muted);padding:20px">Hiç oyun yok. "Oyun Ekle" ile başlayın.</div>'; return; }
+  list.forEach(g=>{
+    const card = document.createElement('div'); card.className = 'card';
+    const badge = document.createElement('div'); badge.className = 'badge'; badge.textContent = g.id || 'oyun'; card.appendChild(badge);
+
+    const thumb = document.createElement('div'); thumb.className = 'thumb';
+    // basit SVG thumbnail
+    thumb.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" xmlns='http://www.w3.org/2000/svg'>
+      <defs><linearGradient id="g${g.id}" x1="0" x2="1"><stop offset="0" stop-color="#1e3a8a"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+      <rect width="100%" height="100%" fill="url(#g${g.id})" rx="12"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="20" font-family="sans-serif">${escapeHtml(g.title)}</text>
+    </svg>`;
+    card.appendChild(thumb);
+
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.innerHTML = `<h3>${escapeHtml(g.title)}</h3><p>${escapeHtml(g.desc || '')}</p>`;
+    card.appendChild(meta);
+
+    const play = document.createElement('div'); play.className = 'play';
+    const btn = document.createElement('button'); btn.textContent = 'Oyna'; btn.addEventListener('click', ()=> openGame(g));
+    const del = document.createElement('button'); del.textContent = 'Sil'; del.style.marginLeft='8px'; del.addEventListener('click', ()=> removeGame(g.id));
+    play.appendChild(btn); play.appendChild(del); card.appendChild(play);
+
+    grid.appendChild(card);
+  });
+}
+
+function escapeHtml(str){ if(!str) return ''; return String(str).replace(/[&<>"]+/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
+
+function openGame(g){
+  pInfo.textContent = g.title + ' — ' + g.url;
+  playerFrame.src = g.url;
+  openNew.onclick = ()=> window.open(g.url, '_blank');
+  modal.classList.add('open');
+}
+
+function closePlayer(){ playerFrame.src = 'about:blank'; modal.classList.remove('open'); }
+closeModal.addEventListener('click', closePlayer);
+window.addEventListener('keydown', e=>{ if(e.key === 'Escape') closePlayer(); });
+
+btnAdd.addEventListener('click', ()=>{ addForm.style.display = addForm.style.display === 'none' ? 'flex' : 'none'; });
+cancelAdd.addEventListener('click', ()=>{ addForm.style.display='none'; gTitle.value=''; gUrl.value=''; });
+confirmAdd.addEventListener('click', ()=>{
+  const title = gTitle.value.trim(); const url = gUrl.value.trim();
+  if(!title || !url){ alert('Lütfen başlık ve URL/dosya belirt.'); return; }
+  const id = title.toLowerCase().replace(/[^a-z0-9\-]/g,'-') + '-' + Date.now().toString(36);
+  const meta = { id, title, url, desc: '' };
+  games.unshift(meta); saveGames(games); render(); addForm.style.display='none'; gTitle.value=''; gUrl.value='';
+});
+
+btnClear.addEventListener('click', ()=>{ if(confirm('Tüm oyunları sıfırlamak istiyor musun?')){ games = sampleGames.slice(); saveGames(games); render(); } });
+
+search.addEventListener('input', ()=>{
+  const q = search.value.trim().toLowerCase();
+  if(!q) { render(); return; }
+  const filtered = games.filter(g => (g.title + ' ' + (g.desc||'')).toLowerCase().includes(q));
+  render(filtered);
+});
+
+function removeGame(id){ if(!confirm('Bu oyunu sil?')) return; games = games.filter(x=>x.id!==id); saveGames(games); render(); }
+
+// ilk render
+render();
+
+// Kullanıcıya not: iframe'ler local modda bazı tarayıcı politikaları sebebiyle çalışmayabilir — bu durumda basit bir sunucu (python -m http.server) ile açın veya GitHub Pages'e yükleyin.
+
+</script>
+</body>
+</html>
